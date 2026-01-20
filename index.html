@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Quiz – 3rd Semester</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* 🔒 YOUR UI — UNCHANGED */
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif}
+body{min-height:100vh;background:url("univ.jpg") center/cover no-repeat;display:flex;justify-content:center;align-items:center;position:relative}
+body::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.65)}
+.wrapper{z-index:2;max-width:500px;width:100%;padding:18px}
+.title{text-align:center;color:#fff;font-size:2.3rem;margin-bottom:15px}
+.quiz-card{background:rgba(255,255,255,.12);backdrop-filter:blur(18px);padding:30px;border-radius:20px;box-shadow:0 25px 60px rgba(0,0,0,.6)}
+.input-group{margin-bottom:15px}
+label{color:#ddd}
+input{width:100%;padding:14px;border-radius:12px;border:none;background:rgba(255,255,255,.2);color:#fff}
+input[readonly]{opacity:.8}
+.submit-btn{width:100%;padding:15px;border:none;border-radius:14px;background:linear-gradient(135deg,#00c6ff,#0072ff);color:#fff;font-size:1.1rem;cursor:pointer}
+.submit-btn:disabled{opacity:.4;cursor:not-allowed}
+.quiz-box{display:none;color:#fff}
+.timer{text-align:center;font-size:1.2rem;margin-bottom:10px}
+.question{margin-bottom:15px}
+.options label{display:block;margin:8px 0}
+.result{display:none;color:#fff;text-align:center}
+
+/* MCQ options alignment fix */
+.options label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.options input[type="radio"] {
+    transform: scale(1.2);
+    accent-color: #00c6ff;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+<h1 class="title">AI Quiz – 3rd Semester</h1>
+
+<!-- LOGIN -->
+<div class="quiz-card" id="loginBox">
+<div class="input-group">
+<label>Roll No</label>
+<input type="text" id="roll" placeholder="Enter your roll number">
+
+</div>
+<div class="input-group">
+<label>Name</label>
+<input type="text" id="name" placeholder="Enter your name">
+
+</div>
+<div class="input-group">
+<label>Semester</label>
+<input type="text" value="3rd Semester" readonly>
+
+</div>
+<button class="submit-btn" id="startBtn">Start Quiz</button>
+</div>
+
+<!-- QUIZ -->
+<div class="quiz-card quiz-box" id="quizBox">
+<div class="timer" id="timer">08:00</div>
+<div class="question" id="question"></div>
+<div class="options" id="options"></div>
+<button class="submit-btn" id="submitQuiz">Submit Quiz</button>
+</div>
+
+<!-- RESULT -->
+<div class="quiz-card result" id="resultBox">
+<h2>Result</h2>
+<p id="resName"></p>
+<p id="resRoll"></p>
+<p>Semester: 3rd</p>
+<p id="marks"></p>
+<button class="submit-btn" onclick="location.reload()">Home</button>
+</div>
+
+</div>
+<script>
+    // DEV TESTING ONLY
+// localStorage.clear();
+
+/* ===============================
+   🔗 DOM REFERENCES (FIXED)
+================================ */
+const startBtn   = document.getElementById("startBtn");
+const rollInput  = document.getElementById("roll");
+const nameInput  = document.getElementById("name");
+const loginBox   = document.getElementById("loginBox");
+const quizBox    = document.getElementById("quizBox");
+const resultBox  = document.getElementById("resultBox");
+const questionEl = document.getElementById("question");
+const optionsEl  = document.getElementById("options");
+const timerEl    = document.getElementById("timer");
+const submitQuiz = document.getElementById("submitQuiz");
+const resName    = document.getElementById("resName");
+const resRoll    = document.getElementById("resRoll");
+const marksEl    = document.getElementById("marks");
+
+/* ===============================
+   🔐 Prevent Reattempt
+================================ */
+if (localStorage.getItem("quizDone") === "yes") {
+    startBtn.disabled = true;
+}
+
+/* ===============================
+   🧠 Quiz Data
+================================ */
+const quiz = [
+  { q: "AI stands for?", o: ["Artificial Intelligence", "Auto Input", "Advanced Internet", "None"], a: 0 },
+  { q: "Which is AI language?", o: ["HTML", "CSS", "Python", "SQL"], a: 2 },
+  { q: "Problem representation in AI is used to?", o: ["Store knowledge", "Design algorithms", "Model real-world problems", "Debug code"], a: 2 },
+  { q: "Which search strategy is uninformed?", o: ["A*", "Breadth-first", "Hill Climbing", "Best-first"], a: 1 },
+  { q: "Which search strategy uses heuristics?", o: ["DFS", "BFS", "A*", "Uniform Cost Search"], a: 2 },
+  { q: "Which is an example of knowledge representation?", o: ["Decision Tree", "Linked List", "Queue", "Array"], a: 0 },
+  { q: "A problem is well-defined if?", o: ["Initial state is unknown", "Goal state is undefined", "Actions and states are clearly defined", "No solution exists"], a: 2 },
+  { q: "In AI, a state space is?", o: ["All possible solutions", "All possible states", "All algorithms", "All data"], a: 1 },
+  { q: "Which is an informed search method?", o: ["Depth First Search", "Breadth First Search", "A*", "Uniform Cost Search"], a: 2 },
+  { q: "Which of the following is a heuristic?", o: ["Exact solution", "Rule of thumb", "Algorithm", "Flowchart"], a: 1 },
+  { q: "Which type of AI can learn from experience?", o: ["Reactive machines", "Limited memory AI", "Theory of mind AI", "Self-aware AI"], a: 1 },
+  { q: "What is the main goal of AI?", o: ["Data storage", "Automate tasks", "Simulate human intelligence", "Make software faster"], a: 2 },
+  { q: "In AI, a node in search tree represents?", o: ["A solution path", "A state", "A goal", "An algorithm"], a: 1 },
+  { q: "Which is an example of problem-solving agent?", o: ["Calculator", "Chess-playing AI", "Thermostat", "Google Maps"], a: 1 },
+  { q: "Constraint satisfaction problems belong to?", o: ["Uninformed search", "Informed search", "Knowledge representation", "Problem representation"], a: 3 },
+  { q: "Which is NOT a type of AI search?", o: ["Uninformed", "Informed", "Evolutionary", "Unstructured search"], a: 3 },
+  { q: "What does BFS stand for?", o: ["Best First Search", "Breadth First Search", "Binary Function Search", "Backward Forward Search"], a: 1 },
+  { q: "In AI, learning from examples is called?", o: ["Supervised learning", "Reinforcement learning", "Unsupervised learning", "Evolutionary learning"], a: 0 },
+  { q: "Which is a component of AI agent?", o: ["Sensor", "Actuator", "Environment", "All of these"], a: 3 },
+  { q: "Problem reduction in AI involves?", o: ["Dividing a problem into subproblems", "Skipping states", "Random guessing", "Storing solutions"], a: 0 }
+];
+
+
+let index = 0;
+let score = 0;
+let selectedAnswer = null;
+let time = 480;
+let timerInterval;
+
+/* ===============================
+   🔊 Voice (FIXED & UNLOCKED)
+================================ */
+function speak(text) {
+    if (!window.speechSynthesis) return;
+
+    // cancel any pending speech (VERY IMPORTANT)
+    speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    speechSynthesis.speak(utterance);
+}
+
+
+/* ===============================
+/* ===============================
+   ⏱ Timer (FIXED WITH VOICE)
+================================ */
+function startTimer() {
+
+    // 🔓 unlock speech on user interaction
+    speak("Quiz timer started");
+
+    timerInterval = setInterval(() => {
+        time--;
+
+        const min = Math.floor(time / 60);
+        const sec = time % 60;
+
+        timerEl.innerText =
+            `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+
+        /* 🔊 Accurate remaining time announcements */
+        if (time === 420) speak("You have 7 minutes remaining");
+        if (time === 360) speak("You have 6 minutes remaining");
+        if (time === 300) speak("You have 5 minutes remaining");
+        if (time === 240) speak("You have 4 minutes remaining");
+        if (time === 180) speak("You have 3 minutes remaining");
+        if (time === 120) speak("You have 2 minutes remaining");
+        if (time === 60)  speak("You have 1 minute remaining");
+
+
+        /* ⏰ Time finished */
+        if (time <= 0) {
+            clearInterval(timerInterval);
+            speak("Time is over. Quiz submitted automatically");
+            finishQuiz();
+        }
+    }, 1000);
+}
+
+/* ===============================
+   🔀 Shuffle Quiz (Anti-Cheating)
+================================ */
+function shuffleQuiz(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+
+
+/* ===============================
+   🚀 Start Quiz (FIXED)
+================================ */
+startBtn.addEventListener("click", () => {
+
+    const roll = rollInput.value.trim();
+    const name = nameInput.value.trim();
+
+    if (roll === "" || name === "") {
+        alert("Please fill all fields");
+        return;
+    }
+
+    shuffleQuiz(quiz); // <-- ADD THIS LINE HERE
+
+    loginBox.style.display = "none";
+    quizBox.style.display = "block";
+
+    loadQuestion();
+    startTimer();
+
+    window.onbeforeunload = () => true;
+});
+
+/* ===============================
+   📘 Load Question
+================================ */
+function loadQuestion() {
+    selectedAnswer = null;
+    const q = quiz[index];
+
+    questionEl.innerText = `Q${index + 1}. ${q.q}`;
+    optionsEl.innerHTML = "";
+
+    q.o.forEach((opt, i) => {
+        optionsEl.innerHTML += `
+            <label>
+                <input type="radio" name="option" onchange="selectAnswer(${i})">
+                ${opt}
+            </label>
+        `;
+    });
+
+    submitQuiz.innerText = (index === quiz.length - 1)
+        ? "Submit Quiz"
+        : "Next Question";
+}
+
+/* ===============================
+   ✔ Select Answer
+================================ */
+function selectAnswer(i) {
+    selectedAnswer = i;
+}
+
+/* ===============================
+   ➡ Next / Submit
+================================ */
+submitQuiz.addEventListener("click", () => {
+
+    if (selectedAnswer === null) {
+        alert("Please select an option");
+        return;
+    }
+
+    if (selectedAnswer === quiz[index].a) {
+        score++;
+    }
+
+    index++;
+
+    if (index < quiz.length) {
+        loadQuestion();
+    } else {
+        finishQuiz();
+    }
+});
+
+/* ===============================
+   🧾 Finish Quiz
+================================ */
+function finishQuiz() {
+    clearInterval(timerInterval);
+
+    localStorage.setItem("quizDone", "yes");
+
+    quizBox.style.display = "none";
+    resultBox.style.display = "block";
+
+    resName.innerText = "Name: " + nameInput.value;
+    resRoll.innerText = "Roll No: " + rollInput.value;
+    marksEl.innerText = `Obtained Marks: ${score} / ${quiz.length}`;
+
+    window.onbeforeunload = null;
+}
+</script>
+
+
+
+</body>
+</html>
